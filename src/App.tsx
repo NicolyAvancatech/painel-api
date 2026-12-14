@@ -1,146 +1,176 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import "./App.css";
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import './App.css'
 
 type Post = {
-  userId: number;
-  id: number;
-  title: string;
-  body: string;
-};
+  id: number
+  userId: number
+  title: string
+  body: string
+  author?: string
+}
 
-const API_URL = "https://jsonplaceholder.typicode.com/posts";
+const API_URL = 'https://jsonplaceholder.typicode.com'
+const LIMIT = 5
 
 function App() {
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [posts, setPosts] = useState<Post[]>([])
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [author, setAuthor] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [titleError, setTitleError] = useState('')
 
+  // GET: consulta inicial, roda uma vez quando o componente aparece
   useEffect(() => {
     async function loadPosts() {
       try {
-        setLoading(true);
-        setError("");
-
-        const response = await fetch(API_URL + "?_limit=5");
-
+        setLoading(true)
+        setError('')
+        const response = await fetch(`${API_URL}/posts?_limit=${LIMIT}`)
         if (!response.ok) {
-          throw new Error("A API não conseguiu carregar as publicações.");
+          throw new Error(`Não foi possível carregar as publicações (status ${response.status}).`)
         }
-
-        const data: Post[] = await response.json();
-        setPosts(data);
+        const data: Post[] = await response.json()
+        setPosts(data)
       } catch (err) {
-        setError("Não foi possível carregar os dados. Verifique a conexão e tente novamente.");
+        setError(err instanceof Error ? err.message : 'Erro inesperado ao carregar.')
       } finally {
-        setLoading(false);
+        setLoading(false)
       }
     }
+    loadPosts()
+  }, [])
 
-    loadPosts();
-  }, []);
-
+  // POST: envio do formulário
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setMessage("");
-    setError("");
+    event.preventDefault()
+    setError('')
+    setSuccess('')
 
-    if (title.trim() === "" || body.trim() === "") {
-      setError("Preencha o título e o texto antes de enviar.");
-      return;
+    // Validação: título com pelo menos 3 caracteres
+    if (title.trim().length < 3) {
+      setTitleError('O título precisa ter pelo menos 3 caracteres.')
+      return
     }
+    setTitleError('')
 
     try {
-      setSending(true);
-
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+      setSending(true)
+      const response = await fetch(`${API_URL}/posts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
         body: JSON.stringify({
-          title: title,
-          body: body,
+          title: title.trim(),
+          body: body.trim(),
           userId: 1,
+          author: author.trim() || 'Anônimo',
         }),
-      });
-
+      })
       if (!response.ok) {
-        throw new Error("A API não aceitou o envio.");
+        throw new Error(`Não foi possível publicar (status ${response.status}).`)
       }
-
-      const createdPost: Post = await response.json();
-      setPosts((currentPosts) => [
-        { ...createdPost, id: Date.now() },
-        ...currentPosts,
-      ]);
-      setTitle("");
-      setBody("");
-      setMessage("A API respondeu ao POST. Como esta é uma API de demonstração, o dado não fica salvo permanentemente.");
+      const created: Post = await response.json()
+      setPosts((current) => [created, ...current])
+      setSuccess(
+        `Publicação criada com sucesso! A API respondeu com status ${response.status} e id ${created.id}. (Dado de demonstração: some ao atualizar a página.)`,
+      )
+      setTitle('')
+      setBody('')
+      setAuthor('')
     } catch (err) {
-      setError("Não foi possível enviar a publicação. Tente novamente.");
+      setError(err instanceof Error ? err.message : 'Erro inesperado ao publicar.')
     } finally {
-      setSending(false);
+      setSending(false)
     }
   }
 
   return (
-    <main className="container">
-      <header>
-        <p className="eyebrow">REACT + API</p>
-        <h1>Painel de publicações</h1>
-        <p>Consulte publicações e envie uma nova para uma API de demonstração.</p>
+    <main className="page">
+      <header className="masthead">
+        <h1>Mural do Código</h1>
+        <p>
+          Um painel de publicações feito com React, TypeScript e Vite. Leia o que a API
+          devolve e publique a sua própria nota.
+        </p>
       </header>
 
-      <form className="post-form" onSubmit={handleSubmit}>
-        <label htmlFor="title">Título</label>
-        <input
-          id="title"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          placeholder="Ex.: Minha primeira publicação"
-        />
+      <section className="layout">
+        <form className="composer" onSubmit={handleSubmit} noValidate>
+          <h2>Nova publicação</h2>
 
-        <label htmlFor="body">Texto</label>
-        <textarea
-          id="body"
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-          placeholder="Escreva uma mensagem"
-          rows={4}
-        />
+          <label htmlFor="author">Nome do autor</label>
+          <input
+            id="author"
+            value={author}
+            onChange={(e) => setAuthor(e.target.value)}
+            placeholder="Como você quer assinar?"
+          />
 
-        <button type="submit" disabled={sending}>
-          {sending ? "Enviando..." : "Enviar para a API"}
-        </button>
-      </form>
+          <label htmlFor="title">Título</label>
+          <input
+            id="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Mínimo de 3 caracteres"
+            aria-invalid={titleError ? true : undefined}
+            aria-describedby={titleError ? 'title-error' : undefined}
+          />
+          {titleError && (
+            <p id="title-error" className="msg msg-error" role="alert">
+              {titleError}
+            </p>
+          )}
 
-      {message && <p className="message">{message}</p>}
-      {error && <p className="error">{error}</p>}
+          <label htmlFor="body">Texto</label>
+          <textarea
+            id="body"
+            rows={4}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="Escreva sua publicação"
+          />
 
-      <section>
-        <h2>Publicações consultadas</h2>
-        {loading && <p>Carregando dados da API...</p>}
-        {!loading && !error && posts.length === 0 && (
-          <p>Nenhuma publicação encontrada.</p>
-        )}
+          <button type="submit" disabled={sending}>
+            {sending ? 'Publicando…' : 'Publicar no mural'}
+          </button>
 
-        <div className="post-list">
-          {posts.map((post) => (
-            <article className="post-card" key={post.id}>
-              <p className="post-id">Publicação #{post.id}</p>
-              <h3>{post.title}</h3>
-              <p>{post.body}</p>
-            </article>
-          ))}
+          {success && (
+            <p className="msg msg-ok" role="status">
+              {success}
+            </p>
+          )}
+          {error && (
+            <p className="msg msg-error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+
+        <div className="feed">
+          <h2>Publicações recentes</h2>
+          {loading && <p className="msg">Carregando publicações…</p>}
+          {!loading && posts.length === 0 && !error && (
+            <p className="msg">Nenhuma publicação ainda. Escreva a primeira.</p>
+          )}
+          <ul>
+            {posts.map((post) => (
+              <li key={post.id} className="card">
+                <h3>{post.title}</h3>
+                <p>{post.body}</p>
+                <footer>
+                  Por {post.author ?? `Autor ${post.userId}`} · publicação {post.id}
+                </footer>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
     </main>
-  );
+  )
 }
 
-export default App;
+export default App
